@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhoneTracker - Location Tracking by Number</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #map {
+            height: 400px;
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .phone-input {
+            letter-spacing: 2px;
+            font-family: monospace;
+        }
+         .author-info {
+            display: flex;
+            align-items: center;
+            margin-left: auto;
+         }
+        .author-info img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                        </svg>
+                    </div>
+                    <h1 class="text-3xl font-bold text-gray-800">PhoneTracker</h1>
+                </div>
+                 <div class="author-info">
+                    <img src="IMG_E8279.JPG" alt="Mohd Shariq">
+                    <span class="text-sm text-gray-600">Made by Mohd Shariq</span>
+                </div>
+                <span class="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">
+                    Live Tracking
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <div class="max-w-4xl mx-auto">
+            <!-- Hero Section -->
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold text-gray-800 mb-4">Track Phone Location Instantly</h2>
+                <p class="text-lg text-gray-600 mb-8">Enter any phone number to visualize its approximate location on an interactive map</p>
+                
+                <div class="bg-white rounded-2xl shadow-xl p-8 mb-8">
+                    <div class="max-w-md mx-auto">
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+                            <div class="relative">
+                                <input 
+                                    type="tel" 
+                                    id="phoneNumber"
+                                    placeholder="+1 (555) 123-4567"
+                                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent phone-input text-lg"
+                                />
+                                <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button 
+                            id="trackButton"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 transform hover:scale-105"
+                        >
+                            Track Location
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map Section -->
+            <div class="bg-white rounded-2xl shadow-xl p-6 mb-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Location Map</h3>
+                <div id="map" class="relative">
+                    <div id="loadingOverlay" class="absolute inset-0 bg-white bg-opacity-90 flex items-center justify-center hidden">
+                        <div class="text-center">
+                            <div class="loading-spinner mx-auto mb-4"></div>
+                            <p class="text-gray-600">Tracking location...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Information Section -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
+                            <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                        </div>
+                        <h4 class="text-xl font-semibold text-gray-800">Location Details</h4>
+                    </div>
+                    <div id="locationInfo" class="text-gray-600">
+                        <p class="text-center py-8">Enter a phone number to see location information</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-xl p-6">
+                    <div class="flex items-center mb-4">
+                        <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-3">
+                            <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <h4 class="text-xl font-semibold text-gray-800">Tracking Status</h4>
+                    </div>
+                    <div id="statusInfo" class="text-gray-600">
+                        <p class="text-center py-8">Ready to track</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Features Section -->
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6 text-center">How It Works</h3>
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                            </svg>
+                        </div>
+                        <h4 class="font-semibold text-gray-800 mb-2">Enter Number</h4>
+                        <p class="text-gray-600 text-sm">Input any valid phone number with country code</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                        </div>
+                        <h4 class="font-semibold text-gray-800 mb-2">Track Location</h4>
+                        <p class="text-gray-600 text-sm">Our system processes the number and estimates location</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                            </svg>
+                        </div>
+                        <h4 class="font-semibold text-gray-800 mb-2">View Results</h4>
+                        <p class="text-gray-600 text-sm">See the approximate location on an interactive map</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="container mx-auto px-4 py-8">
+            <div class="text-center text-gray-600">
+                <p>&copy; 2024 PhoneTracker. For demonstration purposes only.</p>
+                <p class="text-sm mt-2">Location data is simulated and not based on real tracking.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize map
+        let map = L.map('map').setView([40.7128, -74.0060], 10); // Default to New York
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        let currentMarker = null;
+
+        // Format phone number input
+        document.getElementById('phoneNumber').addEventListener('input', function(e) {
+            let input = e.target.value.replace(/\D/g, '').substring(0, 15);
+            if (input.length > 0) {
+                input = '+' + input;
+                if (input.length > 4) {
+                    input = input.substring(0, 4) + ' ' + input.substring(4);
+                }
+                if (input.length > 8) {
+                    input = input.substring(0, 8) + ' ' + input.substring(8);
+                }
+                if (input.length > 12) {
+                    input = input.substring(0, 12) + ' ' + input.substring(12);
+                }
+            }
+            e.target.value = input;
+        });
+
+        // Track button functionality
+        document.getElementById('trackButton').addEventListener('click', function() {
+            const phoneNumber = document.getElementById('phoneNumber').value.replace(/\D/g, '');
+            
+            if (!phoneNumber || phoneNumber.length < 10) {
+                alert('Please enter a valid phone number');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+            document.getElementById('statusInfo').innerHTML = '<p class="text-blue-600">Tracking in progress...</p>';
+
+            // Simulate API call with timeout
+            setTimeout(() => {
+                trackPhoneNumber(phoneNumber);
+            }, 2000);
+        });
+
+        function trackPhoneNumber(phoneNumber) {
+            // Simulate different locations based on phone number patterns
+            const locations = {
+                '1': { lat: 40.7128, lng: -74.0060, city: 'New York', country: 'USA' }, // US numbers
+                '44': { lat: 51.5074, lng: -0.1278, city: 'London', country: 'UK' },   // UK numbers
+                '91': { lat: 28.6139, lng: 77.2090, city: 'New Delhi', country: 'India' }, // India numbers
+                '81': { lat: 35.6762, lng: 139.6503, city: 'Tokyo', country: 'Japan' }, // Japan numbers
+                '86': { lat: 39.9042, lng: 116.4074, city: 'Beijing', country: 'China' } // China numbers
+            };
+
+            // Get country code (first few digits)
+            let countryCode = '';
+            if (phoneNumber.startsWith('1')) countryCode = '1';
+            else if (phoneNumber.startsWith('44')) countryCode = '44';
+            else if (phoneNumber.startsWith('91')) countryCode = '91';
+            else if (phoneNumber.startsWith('81')) countryCode = '81';
+            else if (phoneNumber.startsWith('86')) countryCode = '86';
+            else countryCode = '1'; // Default to US
+
+            const location = locations[countryCode] || locations['1'];
+            
+            // Update map
+            if (currentMarker) {
+                map.removeLayer(currentMarker);
+            }
+            
+            map.setView([location.lat, location.lng], 13);
+            currentMarker = L.marker([location.lat, location.lng])
+                .addTo(map)
+                .bindPopup(`<b>Approximate Location</b><br>${location.city}, ${location.country}`)
+                .openPopup();
+
+            // Add circle to show approximate area
+            L.circle([location.lat, location.lng], {
+                color: 'blue',
+                fillColor: '#3b82f6',
+                fillOpacity: 0.2,
+                radius: 5000
+            }).addTo(map);
+
+            // Update location info
+            document.getElementById('locationInfo').innerHTML = `
+                <div class="space-y-2">
+                    <div class="flex justify-between">
+                        <span class="font-medium">Country:</span>
+                        <span>${location.country}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-medium">City:</span>
+                        <span>${location.city}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-medium">Coordinates:</span>
+                        <span>${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-medium">Accuracy:</span>
+                        <span class="text-green-600">±5 km</span>
+                    </div>
+                </div>
+            `;
+
+            // Update status
+            document.getElementById('statusInfo').innerHTML = `
+                <div class="text-center">
+                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                        <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                    <p class="text-green-600 font-semibold">Location Found</p>
+                    <p class="text-sm text-gray-600 mt-1">Tracking successful</p>
+                </div>
+            `;
+
+            // Hide loading
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        // Add some sample markers on load
+        function addSampleMarkers() {
+            const sampleLocations = [
+                { lat: 40.7128, lng: -74.0060, title: 'New York Sample' },
+                { lat: 34.0522, lng: -118.2437, title: 'Los Angeles Sample' },
+                { lat: 41.8781, lng: -87.6298, title: 'Chicago Sample' }
+            ];
+
+            sampleLocations.forEach(loc => {
+                L.marker([loc.lat, loc.lng])
+                    .addTo(map)
+                    .bindPopup(`<b>${loc.title}</b><br>Sample location marker`);
+            });
+        }
+
+        // Initialize on load
+        window.addEventListener('load', function() {
+            addSampleMarkers();
+        });
+    </script>
+</body>
+</html>
+
